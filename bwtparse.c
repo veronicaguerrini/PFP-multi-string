@@ -444,7 +444,7 @@ int main(int argc, char *argv[])
   free(occ);
   free(SA);
   free(Text);
-  free(LCP);
+  if(arg.SAPinfo) free(LCP);
   printf("==== Elapsed time: %.0lf wall clock seconds\n", difftime(time(NULL),start_wc));  
   return 0;
 }
