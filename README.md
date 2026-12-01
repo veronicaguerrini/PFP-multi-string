@@ -22,12 +22,12 @@ The PFP parameters can be modified using the command line options `-w` for the s
 
 Using option `--da` it is possible to compute the Document Array at the same time of the multi-string BWT.
 ```sh
-./PFP-multi-string --da test.txt
+./PFP-multi-string --da test.fasta
 ```
 
 Using option `--sap` it is possible to compute the reduced SAP array at the same time of the multi-string BWT.
 ```sh
-./PFP-multi-string --sap test.txt
+./PFP-multi-string --sap test.fasta
 ```
 
 To build the optBWT variant for file *test.fasta* just type
