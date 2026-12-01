@@ -5,7 +5,7 @@
 #include <assert.h>
 #include <unistd.h>
 #include <stdbool.h>
-#include "gsa/gsacak.h"
+#include "sacak-lcp/sacak-lcp.h"
 #include "utils.h" 
 
 // maximum number of distinct words
@@ -13,7 +13,7 @@
 typedef uint32_t word_int_t;
 
 // Input: file.parse_map, [file.sai], [file.dai]
-// Output: file.ilist, [file.bwsai], [file.bwdai]
+// Output: file.ilist, [file.bwsai], [file.bwdai], [file.bv_sap]
 
 // Compute the SA of a parsing and its associated BWT
 
@@ -23,6 +23,9 @@ typedef uint32_t word_int_t;
 // If the -d option is used, also remap the da values in the .dai 
 // file (that uses 4 bytes per entry) producing the .bwdai file
 
+// If the -b option is used, build the bitvector for the reduced SAP-array
+// computation
+
 typedef uint_t sa_index_t;
 
 // -------------------------------------------------------------
@@ -31,6 +34,7 @@ typedef struct {
    char *basename;
    bool SAinfo;
    bool DAinfo;
+   bool SAPinfo;
    int th;    // number of segments for the last and sa files
 } Args;
 
@@ -144,8 +148,9 @@ static void print_help(char *name)
   puts("Compute the BWT of the parse and store its inverted list occurrence");
   puts("  Options:");
   puts("\t-h  \tshow help and exit");
-  puts("\t-s  \tpermute also basename."EXTSAI " file");
+  puts("\t-s  \tcompute also basename.bv_sap file");
   puts("\t-d  \tpermute also basename.dai file");
+  puts("\t-s  \tpermute also basename."EXTSAI " file");
   exit(1);
 }
 
@@ -160,14 +165,17 @@ static void parseArgs(int argc, char** argv, Args *arg ) {
   puts("");
 
   arg->SAinfo = false;
-  arg->DAinfo = false; //04_2026
+  arg->DAinfo = false;
+  arg->SAPinfo = false;
   arg->th = 0;
-  while ((c = getopt( argc, argv, "sdht:") ) != -1) {
+  while ((c = getopt( argc, argv, "sdbh") ) != -1) {
     switch(c) {
       case 's':
       arg->SAinfo = true; break;
       case 'd':
       arg->DAinfo = true; break;
+      case 'b':
+      arg->SAPinfo = true; break;
       case 'h':
          print_help(argv[0]); exit(1);
       case '?':
@@ -187,6 +195,19 @@ static sa_index_t *compute_SA(uint32_t *Text, long n, long k)
   if(SA==NULL) die("malloc failed  (SA)");
   printf("Computing SA of size %ld over an alphabet of size %ld\n",n,k);
   int depth = sacak_int(Text, SA, n, k);
+  if(depth>=0)
+    printf("SA computed with depth: %d\n", depth);
+  else
+    die("Error computing the SA"); 
+  return SA;
+}
+
+static sa_index_t *compute_SA_LCP(uint32_t *Text, long n, long k, int_t *LCP) //2026
+{
+  sa_index_t *SA = malloc(n*sizeof(*SA));
+  if(SA==NULL) die("malloc failed  (SA)");
+  printf("Computing SA and LCP of size %ld over an alphabet of size %ld\n",n,k);
+  int depth = sacak_lcp_int(Text, SA, LCP, n, k);
   if(depth>=0)
     printf("SA computed with depth: %d\n", depth);
   else
@@ -287,8 +308,16 @@ int main(int argc, char *argv[])
   //Modify Text and write the map to disk
   long k = store_map(arg.basename,Text,n,s_offset[0]);
    
-  // -------- alloc and compute SA of the parse
-  sa_index_t *SA = compute_SA(Text,n+1,k+1);
+  // -------- alloc and compute SA/LCP of the parse
+  sa_index_t *SA;
+  int_t *LCP;
+  if(arg.SAPinfo){
+    LCP= malloc((n+1)*sizeof(*LCP));
+    if(LCP==NULL) die("malloc failed  (LCP)");
+    SA = compute_SA_LCP(Text,n+1,k+1,LCP);
+  }
+  else
+    SA = compute_SA(Text,n+1,k+1);
   
   // load sa/da info file, if requested
   uint8_t *sa_info = load_sa_info(&arg,n-1);
@@ -296,6 +325,19 @@ int main(int argc, char *argv[])
  
   FILE *sa_out = open_sa_out(&arg);
   FILE *da_out = open_da_out(&arg);
+
+  if(arg.SAPinfo){
+    //transform LCP->BV_sap inplace
+    for(long i=0;i<=s_offset[0];i++)
+      assert(LCP[i]==0);
+    for(long i=s_offset[0]+1;i<=n;i++) {
+      if(LCP[i]>0 && Text[SA[i-1]+LCP[i]]<=s_offset[0] && Text[SA[i]+LCP[i]]<=s_offset[0])
+        LCP[i-1]=1;
+      else
+        LCP[i-1]=0;
+    }
+    LCP[n]=0;
+  }
 
   // transform SA->BWT inplace and write remapped last array, and possibly sainfo
   sa_index_t *BWTsa = SA; // BWT overlapping SA
@@ -364,26 +406,45 @@ int main(int argc, char *argv[])
   puts("---- computing inverted list ----");
   // ----- compute inverse list overwriting SA
   uint32_t *IList = (uint32_t *) SA+1;
-  for(long i=0;i<n;i++) {
-    IList[F[BWT[i]]++] = i;
-    occ[BWT[i]]--;
+  char *BV_SAP;
+  if (arg.SAPinfo){
+    BV_SAP = malloc(n*sizeof(*BV_SAP));
+    for(long i=0;i<n;i++) {
+      BV_SAP[i] = (LCP[i]>0?'1':'0');
+      IList[F[BWT[i]]++] = i;
+      occ[BWT[i]]--;
+    }
+  }
+  else{
+    for(long i=0;i<n;i++) {
+      IList[F[BWT[i]]++] = i;
+      occ[BWT[i]]--;
+    }
   }
   // ---check
   assert(IList[0]==0); // EOF is in BWT[0] since P[0] = $xxx is the smallest word and appears once
   assert(BWT[IList[0]]==0);
   for(long i=0;i<=k;i++) 
     assert(occ[i]==0);
-  // ---save Ilist   
+  // ---save Ilist (and BV_SAP)  
   FILE *ilist = open_aux_file(arg.basename,EXTILIST,"wb");
   s = fwrite(IList,sizeof(*IList),n,ilist);
   if(s!=n) die("Ilist write");
   fclose(ilist);
   printf("---- %ld ilist positions written (%ld bytes) ----\n",n+1,(n+1)*4l);
+  if(arg.SAPinfo){
+    FILE *bv_sap_file = open_aux_file(arg.basename,"bv_sap","wb");
+    s = fwrite(BV_SAP,sizeof(*BV_SAP),n,bv_sap_file);
+    if(s!=n) die("BV_SAP write");
+    fclose(bv_sap_file);
+    printf("---- %ld bv_sap positions written (%ld bytes) ----\n",n+1,n+1);
+  }
   // deallocate
   free(F);
   free(occ);
   free(SA);
   free(Text);
+  free(LCP);
   printf("==== Elapsed time: %.0lf wall clock seconds\n", difftime(time(NULL),start_wc));  
   return 0;
 }
