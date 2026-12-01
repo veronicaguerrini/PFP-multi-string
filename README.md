@@ -1,7 +1,8 @@
 # PFP-multi-string
-Tool to build the multi-string BWT and optionally the Document Array of string collections using the Prefix-Free Parsing preprocessing (PFP).
+Tool to build the multi-string BWT of a string collection using Prefix-Free Parsing (PFP), optionally together with the Document Array (DA) or the SAP array (Same-As-Previous array).
 
 ### Download and Compile
+You need to install the [sdsl library](https://github.com/simongog/sdsl-lite). By default, the `makefile` looks for it in `$(HOME)/include` and `$(HOME)/lib`, which is where sdsl-lite's `install.sh` puts it. If you installed it elsewhere, edit the variables `SDSL_INC` and `SDSL_LIB` in the `makefile`.
 
 ```sh
 git clone https://github.com/veronicaguerrini/PFP-multi-string
@@ -19,10 +20,21 @@ The input file cannot contain the characters 0, 1 or 2, which are used internall
 The character '$' is the end-of-string symbol in the output multi-string BWT.
 The PFP parameters can be modified using the command line options `-w` for the sliding window size and `-p` for the hash modulus.
 
-Using option `-D` it is possible to compute the Document Array at the same time of the multi-string BWT.
+Using option `--da` it is possible to compute the Document Array at the same time of the multi-string BWT.
 ```sh
-./PFP-multi-string -D test.txt
+./PFP-multi-string --da test.txt
 ```
+
+Using option `--sap` it is possible to compute the reduced SAP array at the same time of the multi-string BWT.
+```sh
+./PFP-multi-string --sap test.txt
+```
+
+To build the optBWT variant for file *test.fasta* just type
+```sh
+./PFP-optimal test.fasta
+```
+
 ### Authors
 
 * Veronica Guerrini
