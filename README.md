@@ -14,7 +14,7 @@ make
 
 To build the multi-string BWT for file *test.fasta* just type
 ```sh
-./PFP-multi-string test.fasta
+python3 PFP-multi-string test.fasta
 ```
 
 The input file cannot contain the characters 0, 1 or 2, which are used internally by the algorithm, and the character '$', which is internally used as end-of-string marker.
@@ -23,17 +23,17 @@ The PFP parameters can be modified using the command line options `-w` for the s
 
 Using option `--da` it is possible to compute the Document Array at the same time of the multi-string BWT.
 ```sh
-./PFP-multi-string --da test.fasta
+python3 PFP-multi-string --da test.fasta
 ```
 
 Using option `--sap` it is possible to compute the reduced SAP array at the same time of the multi-string BWT.
 ```sh
-./PFP-multi-string --sap test.fasta
+python3 PFP-multi-string --sap test.fasta
 ```
 
 To build the optBWT variant for file *test.fasta* just type
 ```sh
-./PFP-optimal test.fasta
+python3 PFP-optimal test.fasta
 ```
 
 ### Authors
