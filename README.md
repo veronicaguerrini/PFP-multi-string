@@ -1,5 +1,6 @@
 # PFP-multi-string
 Tool to build the multi-string BWT of a string collection using Prefix-Free Parsing (PFP), optionally together with the Document Array (DA) or the SAP array (Same-As-Previous array).
+The SAP array enables the computation of the optBWT variant, which is the multi-string BWT with the minimum number of runs.
 
 ### Download and Compile
 You need to install the [sdsl library](https://github.com/simongog/sdsl-lite). By default, the `makefile` looks for it in `$(HOME)/include` and `$(HOME)/lib`, which is where sdsl-lite's `install.sh` puts it. If you installed it elsewhere, edit the variables `SDSL_INC` and `SDSL_LIB` in the `makefile`.
